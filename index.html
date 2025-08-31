@@ -16,10 +16,12 @@
             background-color: #000;
             color: #ff0000;
             text-align: center;
-            touch-action: none; /* Désactive le zoom/défilement */
-            -webkit-touch-callout: none; /* Désactive le menu de sélection sur iOS */
-            -webkit-user-select: none; /* Désactive la sélection de texte */
+            touch-action: none;
+            -webkit-touch-callout: none;
+            -webkit-user-select: none;
             user-select: none;
+            /* Essaye de forcer la hauteur */
+            height: -webkit-fill-available;
         }
         #overlay {
             position: fixed;
@@ -34,6 +36,8 @@
             align-items: center;
             padding: 20px;
             box-sizing: border-box;
+            /* Solution de secours pour la hauteur */
+            min-height: -webkit-fill-available;
         }
         .blink { animation: blink 1s infinite; }
         @keyframes blink { 50% { opacity: 0.3; } }
@@ -53,6 +57,13 @@
         h1 { font-size: 1.8rem; margin-bottom: 1.5rem; }
         p { font-size: 1rem; margin: 0.5rem 0; line-height: 1.4; }
         #countdown { font-size: 2.5rem; font-weight: bold; color: #fff; margin: 1rem 0; }
+        /* Cache la barre d'adresse sur mobile */
+        @media (max-height: 700px) {
+            body {
+                overflow: hidden;
+                position: fixed;
+            }
+        }
     </style>
 </head>
 <body>
@@ -67,35 +78,52 @@
     <p>DÉBLOQUE DANS:</p>
     <div id="countdown">10:00</div>
     <p class="blink">_</p>
-    <!-- Message secret pour l'acteur -->
-    <p style="color: #444; font-size: 0.6rem; margin-top: 2rem;">(Pour quitter, touchez 3 fois ici)</p>
+    <!-- Message plus visible pour l'acteur -->
+    <p style="color: #666; font-size: 0.7rem; margin-top: 2rem;">(Touchez 3 fois n'importe où pour quitter)</p>
 </div>
 
 <script>
     // ===== CONFIGURATION =====
-    const LOCK_DURATION = 10 * 60; // 10 minutes en secondes
+    const LOCK_DURATION = 1 * 60; // 1 minute pour les tests. Changez pour 10*60 pour le film
     // =========================
 
     let timeLeft = LOCK_DURATION;
     const countdownElement = document.getElementById('countdown');
     const overlay = document.getElementById('overlay');
 
-    // Empêche le défilement et les gestes tactiles
+    // 1. ESSAYE IMMÉDIATEMENT LE PLEIN ÉCRAN AU TOUCHER
+    function requestFullScreen() {
+        const elem = document.documentElement;
+        if (elem.requestFullscreen) {
+            elem.requestFullscreen().catch(err => { console.log("Erreur plein écran:", err) });
+        } else if (elem.webkitRequestFullscreen) { /* Safari */
+            elem.webkitRequestFullscreen().catch(err => { });
+        } else if (elem.webkitEnterFullscreen) { /* iOS Safari */
+            elem.webkitEnterFullscreen();
+        }
+    }
+
+    // 2. ACTIVER LE PLEIN ÉCRAN AU PREMIER TOUCHER
+    document.body.addEventListener('click', function activateFullScreen() {
+        requestFullScreen();
+        // On retire l'écouteur après le premier clic
+        document.body.removeEventListener('click', activateFullScreen);
+    });
+
+    // 3. BLOQUER LES GESTES MOBILES
     document.addEventListener('touchmove', function(e) {
         e.preventDefault();
     }, { passive: false });
 
-    // Empêche le zoom
     document.addEventListener('gesturestart', function(e) {
         e.preventDefault();
     });
 
-    // Désactive le menu contextuel au toucher long
     document.addEventListener('contextmenu', function(e) {
         e.preventDefault();
     });
 
-    // Fonction pour mettre à jour le compte à rebours
+    // 4. GESTION DU COMPTE À REBOURS
     function updateCountdown() {
         const minutes = Math.floor(timeLeft / 60);
         let seconds = timeLeft % 60;
@@ -110,7 +138,7 @@
         }
     }
 
-    // Easter egg secret pour l'acteur : 3 taps pour quitter
+    // 5. EASTER EGG DE SÉCURITÉ (3 TAPS)
     let tapCount = 0;
     overlay.addEventListener('click', function() {
         tapCount++;
@@ -120,32 +148,19 @@
     });
 
     function unlockScreen() {
-        // Réactive tout
-        document.removeEventListener('touchmove', arguments.callee);
-        document.removeEventListener('gesturestart', arguments.callee);
-        overlay.removeEventListener('click', arguments.callee);
-
-        // Affiche le message de fin
+        // Sortir du mode plein écran si on y est
+        if (document.fullscreenElement) {
+            document.exitFullscreen().catch(err => { });
+        }
+        
+        // Réafficher un message de fin
         overlay.innerHTML = '<h1 style="color: #00ff00;">>> DÉBLOCAGE TERMINÉ <<</h1><p>Cette démonstration est terminée.</p><p>Fermez cet onglet.</p>';
     }
 
-    // Génère un ID de victime aléatoire
+    // 6. DÉMARRAGE
     document.getElementById('victimId').textContent = Math.random().toString(36).substr(2, 7).toUpperCase();
-
-    // DÉMARRAGE - Met en plein écran et lance le compte à rebours
     updateCountdown();
 
-    // Tentative de mise en plein écran (fonctionne sur certains mobiles)
-    function requestFullscreen() {
-        const docElement = document.documentElement;
-        if (docElement.requestFullscreen) {
-            docElement.requestFullscreen().catch(err => { });
-        } else if (docElement.webkitRequestFullscreen) { /* Safari */
-            docElement.webkitRequestFullscreen().catch(err => { });
-        }
-    }
-    // Essaye de passer en plein écran au lancement
-    requestFullscreen();
 </script>
 </body>
 </html>
